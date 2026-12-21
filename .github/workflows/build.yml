@@ -40,8 +40,8 @@ jobs:
           echo "$GITHUB_TOKEN" | cosign login ghcr.io -u "${{ github.actor }}" --password-stdin
           
           sudo podman build --format docker --pull=always -t "$IMAGE_LOWER" .
-          sudo podman push "$IMAGE_LOWER"
+          sudo podman push --digestfile=/tmp/digest.txt "$IMAGE_LOWER"
           
-          DIGEST=$(sudo podman inspect --format='{{index .RepoDigests 0}}' "$IMAGE_LOWER")
-          cosign sign --yes --key env://COSIGN_PRIVATE_KEY "$DIGEST"
+          DIGEST=$(cat /tmp/digest.txt)
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY "${IMAGE_LOWER%:latest}@${DIGEST}"
 
