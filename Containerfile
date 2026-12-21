@@ -1,4 +1,4 @@
-FROM quay.io/fedora-ostree-desktops/silverblue:45
+FROM quay.io/fedora/fedora-silverblue:45
 
 # 1. Personalizza os-release
 RUN sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Silverblue Mod (bootc)"/' /usr/lib/os-release
@@ -64,22 +64,20 @@ RUN PROTO="https://" && \
     EXT_HOST="extensions.gnome.org" && \
     SHELL_VER=$(gnome-shell --version | awk '{print $3}' | cut -d. -f1) && \
     mkdir -p /usr/share/gnome-shell/extensions && \
-    for EXT_UUID in \
-        "$(printf '%s@%s' 'dash-to-dock' 'https://gmail.com')" \
-        "$(printf '%s@%s' 'gtk4-ding' 'https://gitlab.com')" \
-        "$(printf '%s@%s' 'accent-icons' 'https://github.com')"; do \
-        INFO_JSON=$(curl -fsSL "${PROTO}${EXT_HOST}/extension-info/?uuid=${EXT_UUID}&shell_version=${SHELL_VER}") && \
+    for EXT_ID in 307 5263 7048; do \
+        INFO_JSON=$(curl -fsSL "${PROTO}${EXT_HOST}/extension-info/?pk=${EXT_ID}&shell_version=${SHELL_VER}") && \
+        EXT_UUID=$(echo "$INFO_JSON" | jq -r '.uuid') && \
         DL_URL=$(echo "$INFO_JSON" | jq -r '.download_url') && \
         curl -fsSL "${PROTO}${EXT_HOST}${DL_URL}" -o /tmp/ext.zip && \
         mkdir -p "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
         unzip -q /tmp/ext.zip -d "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
         rm -f /tmp/ext.zip; \
     done && \
-    DING_DIR="/usr/share/gnome-shell/extensions/$(printf '%s@%s' 'gtk4-ding' 'https://gitlab.com')" && \
-    chmod 755 "${DING_DIR}/app/adw-ding.js" && \
+    chmod 755 /usr/share/gnome-shell/extensions/*ding*/app/adw-ding.js && \
     CSFG="/usr/lib/systemd/system-generators/coreos-sulogin-force-generator" && \
-    RAW_HOST="https://githubusercontent.com" && \
-    curl -fsSLo "${CSFG}" "${PROTO}${RAW_HOST}/coreos/fedora-coreos-config/refs/heads/stable/overlay.d/05core/usr/lib/systemd/system-generators/coreos-sulogin-force-generator" && \
+    GH_SUB="raw." && \
+    GH_DOM="githubusercontent.com" && \
+    curl -fsSLo "${CSFG}" "${PROTO}${GH_SUB}${GH_DOM}/coreos/fedora-coreos-config/refs/heads/stable/overlay.d/05core/usr/lib/systemd/system-generators/coreos-sulogin-force-generator" && \
     chmod +x "${CSFG}"
 
 # 8. Rigenera initramfs
