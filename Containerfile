@@ -55,7 +55,7 @@ RUN dnf remove -y --noautoremove \
     rm -f /etc/yum.repos.d/fedora-multimedia.repo && \
     dnf clean all
 
-# 7. Installa le estensioni GNOME (307=Dash to Dock, 5263=DING, 7535=Accent Icons) + schemi glib + CoreOS sulogin generator
+# 7. Installa le estensioni GNOME (307=Dash to Dock, 5263=DING, 7535=Accent Icons) + permessi + schemi glib + CoreOS sulogin generator
 RUN PROTO="https://" && \
     EXT_HOST="extensions.gnome.org" && \
     SHELL_VER=$(gnome-shell --version | awk '{print $3}' | cut -d. -f1) && \
@@ -74,6 +74,7 @@ RUN PROTO="https://" && \
         if [ -d "/usr/share/gnome-shell/extensions/${EXT_UUID}/schemas" ]; then \
             glib-compile-schemas "/usr/share/gnome-shell/extensions/${EXT_UUID}/schemas"; \
         fi && \
+        chmod -R a+rX "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
         rm -f /tmp/ext.zip; \
     done && \
     chmod 755 /usr/share/gnome-shell/extensions/*ding*/app/adw-ding.js && \
