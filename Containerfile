@@ -9,14 +9,12 @@ RUN chmod +x /usr/local/bin/flatpak-setup.sh && \
     systemctl enable flatpak-setup.service && \
     systemctl mask rpm-ostreed-automatic.timer bootc-fetch-apply-updates.timer
 
-# 3. Abilita Negativo17 (multimedia), RPM Fusion Free (per amule) e i COPR
+# 3. Abilita Negativo17 (multimedia), RPM Fusion Free (per amule) e COPR LACT
 RUN PROTO="https://" && \
     FEDORA_VER=$(rpm -E %fedora) && \
     dnf config-manager addrepo --from-repofile="${PROTO}negativo17.org/repos/fedora-multimedia.repo" && \
     dnf install -y "${PROTO}mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm" && \
-    dnf copr enable -y ilyaz/LACT && \
-    dnf copr enable -y ublue-os/packages && \
-    dnf copr enable -y ublue-os/staging
+    dnf copr enable -y ilyaz/LACT
 
 # 4. Sostituisci i pacchetti multimedia (Mesa, VA-API, FFmpeg) con Negativo17
 RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
@@ -29,21 +27,21 @@ RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
         libva-intel-media-driver intel-gmmlib intel-mediasdk libva-utils \
         pipewire-libs-extra heif-pixbuf-loader ffmpeg-libs
 
-# 5. Installa tutti i pacchetti RPM richiesti
+# 5. Installa tutti i pacchetti RPM richiesti (solo Fedora, RPM Fusion e Negativo17)
 RUN dnf install -y --skip-unavailable \
         --exclude=google-noto-sans-cjk-vf-fonts \
         --exclude=default-fonts-cjk-sans \
         --exclude=totem-video-thumbnailer \
         --exclude=gnome-software-rpm-ostree \
-        libopenjph bootc ublue-os-udev-rules fedora-repos-archive zstd sbsign \
+        libopenjph bootc fedora-repos-archive zstd sbsign \
         alsa-firmware apr apr-util distrobox ffmpegthumbnailer flatpak-spawn \
         fuse fzf grub2-tools-extra google-noto-sans-balinese-fonts \
         google-noto-sans-cjk-fonts google-noto-sans-javanese-fonts \
         google-noto-sans-sundanese-fonts htop just libcamera libcamera-tools \
         libcamera-gstreamer libcamera-ipa libimobiledevice-utils libratbag-ratbagd \
-        lshw net-tools nvme-cli nvtop openrgb-udev-rules openssl oversteer-udev \
+        lshw net-tools nvme-cli nvtop openssl \
         pam-u2f pam_yubico pamu2fcfg pipewire-plugin-libcamera powerstat \
-        smartmontools solaar-udev squashfs-tools symlinks tcpdump tmux \
+        smartmontools squashfs-tools symlinks tcpdump tmux \
         traceroute usbmuxd vim wireguard-tools wl-clipboard xhost \
         xorg-x11-xauth yubikey-manager openssh-askpass gvfs-fuse gvfs-smb \
         gvfs-nfs gvfs-mtp adw-gtk3-theme ibus-unikey ibus-mozc \
@@ -54,8 +52,6 @@ RUN dnf remove -y --noautoremove \
         gnome-software gnome-software-rpm-ostree firefox firefox-langpacks \
         totem-video-thumbnailer fedora-flathub-remote fedora-third-party \
         fedora-workstation-repositories && \
-    dnf copr disable -y ublue-os/packages && \
-    dnf copr disable -y ublue-os/staging && \
     rm -f /etc/yum.repos.d/fedora-multimedia.repo && \
     dnf clean all
 
