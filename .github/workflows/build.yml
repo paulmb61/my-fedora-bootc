@@ -1,1 +1,38 @@
+name: Build bootc OCI Image
 
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    # Ricompila ogni giorno alle 04:00 UTC per includere gli aggiornamenti di Fedora
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Libera spazio su disco nel runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          sudo docker image prune -af
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login a GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build e Push immagine bootc
+        run: |
+          IMAGE="ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:latest"
+          sudo podman build --pull=always -t "$IMAGE" .
+          sudo podman push "$IMAGE"
