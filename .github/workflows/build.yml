@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 jobs:
   build:
@@ -23,9 +24,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Login, Build e Push immagine bootc
+      - name: Installa Cosign
+        uses: sigstore/cosign-installer@v3.7.0
+
+      - name: Login, Build, Push e Firma immagine bootc
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
         run: |
           IMAGE="ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:latest"
           IMAGE_LOWER=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
@@ -33,3 +39,7 @@ jobs:
           echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           sudo podman build --pull=always -t "$IMAGE_LOWER" .
           sudo podman push "$IMAGE_LOWER"
+          
+          DIGEST=$(sudo podman inspect --format='{{index .RepoDigests 0}}' "$IMAGE_LOWER")
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY "$DIGEST"
+

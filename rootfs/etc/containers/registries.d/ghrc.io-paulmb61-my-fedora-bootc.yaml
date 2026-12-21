@@ -1,0 +1,4 @@
+docker:
+  ghcr.io/paulmb61/my-fedora-bootc:
+    use-sigstore-attachments: true
+

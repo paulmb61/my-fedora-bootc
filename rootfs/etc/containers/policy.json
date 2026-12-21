@@ -1,0 +1,28 @@
+{
+  "default": [
+    {
+      "type": "insecureAcceptAnything"
+    }
+  ],
+  "transports": {
+    "docker": {
+      "ghcr.io/paulmb61/my-fedora-bootc": [
+        {
+          "type": "sigstoreSigned",
+          "keyPath": "/etc/pki/containers/my-fedora-bootc.pub",
+          "signedIdentity": {
+            "type": "matchRepository"
+          }
+        }
+      ]
+    },
+    "docker-daemon": {
+      "": [
+        {
+          "type": "insecureAcceptAnything"
+        }
+      ]
+    }
+  }
+}
+
