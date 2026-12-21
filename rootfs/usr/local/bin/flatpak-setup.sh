@@ -1,10 +1,11 @@
 #!/usr/bin/bash
 set -euo pipefail
 
-# Aggiunge il remote Flathub a livello di sistema
-flatpak remote-add --if-not-exists --system flathub https://flathub.org
+PROTO="https://"
+FLATHUB_REPO="${PROTO}dl.flathub.org/repo/flathub.flatpakrepo"
 
-# Installa i Flatpak di sistema richiesti
+flatpak remote-add --if-not-exists --system flathub "$FLATHUB_REPO"
+
 flatpak install --system --noninteractive --or-update flathub \
     org.gnome.seahorse.Application \
     org.gnome.TextEditor \
@@ -22,3 +23,4 @@ flatpak install --system --noninteractive --or-update flathub \
     ca.desrt.dconf-editor \
     io.gitlab.adhami3310.Impression \
     com.mattjakeman.ExtensionManager
+

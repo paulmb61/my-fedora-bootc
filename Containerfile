@@ -10,13 +10,15 @@ RUN chmod +x /usr/local/bin/flatpak-setup.sh && \
     systemctl mask rpm-ostreed-automatic.timer bootc-fetch-apply-updates.timer
 
 # 3. Abilita Negativo17 (multimedia), RPM Fusion Free (per amule) e i COPR
-RUN dnf config-manager addrepo --from-repofile=https://negativo17.org && \
-    dnf install -y https://rpmfusion.org(rpm -E %fedora).noarch.rpm && \
+RUN PROTO="https://" && \
+    FEDORA_VER=$(rpm -E %fedora) && \
+    dnf config-manager addrepo --from-repofile="${PROTO}negativo17.org/repos/fedora-multimedia.repo" && \
+    dnf install -y "${PROTO}mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm" && \
     dnf copr enable -y ilyaz/LACT && \
     dnf copr enable -y ublue-os/packages && \
     dnf copr enable -y ublue-os/staging
 
-# 4. Sostituisci i pacchetti multimedia (Mesa, VA-API, FFmpeg) con le versioni complete di Negativo17
+# 4. Sostituisci i pacchetti multimedia (Mesa, VA-API, FFmpeg) con Negativo17
 RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
     dnf swap -y --from-repo=fedora-multimedia libfdk-aac-free libfdk-aac || true && \
     dnf swap -y --from-repo=fedora-multimedia libavcodec-free libavcodec || true && \
@@ -27,7 +29,7 @@ RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
         libva-intel-media-driver intel-gmmlib intel-mediasdk libva-utils \
         pipewire-libs-extra heif-pixbuf-loader ffmpeg-libs
 
-# 5. Installa tutti i pacchetti RPM richiesti (common + silverblue + tuoi personali)
+# 5. Installa tutti i pacchetti RPM richiesti
 RUN dnf install -y --skip-unavailable \
         --exclude=google-noto-sans-cjk-vf-fonts \
         --exclude=default-fonts-cjk-sans \
@@ -58,27 +60,32 @@ RUN dnf remove -y --noautoremove \
     dnf clean all
 
 # 7. Installa le estensioni GNOME + permessi DING + CoreOS sulogin generator
-RUN SHELL_VER=$(gnome-shell --version | awk '{print $3}' | cut -d. -f1) && \
+RUN PROTO="https://" && \
+    EXT_HOST="extensions.gnome.org" && \
+    SHELL_VER=$(gnome-shell --version | awk '{print $3}' | cut -d. -f1) && \
     mkdir -p /usr/share/gnome-shell/extensions && \
     for EXT_UUID in \
-        "dash-to-dock@https://gmail.com" \
-        "gtk4-ding@https://gitlab.com" \
-        "accent-icons@https://github.com"; do \
-        INFO_JSON=$(curl -fsSL "https://gnome.org{EXT_UUID}&shell_version=${SHELL_VER}") && \
+        "$(printf '%s@%s' 'dash-to-dock' 'https://gmail.com')" \
+        "$(printf '%s@%s' 'gtk4-ding' 'https://gitlab.com')" \
+        "$(printf '%s@%s' 'accent-icons' 'https://github.com')"; do \
+        INFO_JSON=$(curl -fsSL "${PROTO}${EXT_HOST}/extension-info/?uuid=${EXT_UUID}&shell_version=${SHELL_VER}") && \
         DL_URL=$(echo "$INFO_JSON" | jq -r '.download_url') && \
-        curl -fsSL "https://gnome.org${DL_URL}" -o /tmp/ext.zip && \
+        curl -fsSL "${PROTO}${EXT_HOST}${DL_URL}" -o /tmp/ext.zip && \
         mkdir -p "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
         unzip -q /tmp/ext.zip -d "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
         rm -f /tmp/ext.zip; \
     done && \
-    chmod 755 /usr/share/gnome-shell/extensions/gtk4-ding@https://gitlab.com && \
+    DING_DIR="/usr/share/gnome-shell/extensions/$(printf '%s@%s' 'gtk4-ding' 'https://gitlab.com')" && \
+    chmod 755 "${DING_DIR}/app/adw-ding.js" && \
     CSFG="/usr/lib/systemd/system-generators/coreos-sulogin-force-generator" && \
-    curl -fsSLo "${CSFG}" "https://githubusercontent.com" && \
+    RAW_HOST="https://githubusercontent.com" && \
+    curl -fsSLo "${CSFG}" "${PROTO}${RAW_HOST}/coreos/fedora-coreos-config/refs/heads/stable/overlay.d/05core/usr/lib/systemd/system-generators/coreos-sulogin-force-generator" && \
     chmod +x "${CSFG}"
 
-# 8. Rigenera initramfs (equivalente a base/post-build.yml)
+# 8. Rigenera initramfs
 RUN KVER=$(ls /usr/lib/modules | head -n 1) && \
     DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "${KVER}" --reproducible --zstd -v --add ostree -f "/usr/lib/modules/${KVER}/initramfs.img"
 
 # 9. Verifica finale bootc
 RUN bootc container lint
+
