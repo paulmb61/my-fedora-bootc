@@ -1,15 +1,84 @@
-FROM quay.io/fedora/fedora-bootc:45
+FROM quay.io/fedora-ostree-desktops/silverblue:45
 
-# 1. Installa l'ambiente desktop GNOME (equivalente a Silverblue)
-RUN dnf group install -y --nobest workstation-product-environment && \
+# 1. Personalizza os-release
+RUN sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Silverblue Mod (bootc)"/' /usr/lib/os-release
+
+# 2. Copia i file di sistema e gli script Flatpak in /
+COPY rootfs/ /
+RUN chmod +x /usr/local/bin/flatpak-setup.sh && \
+    systemctl enable flatpak-setup.service && \
+    systemctl mask rpm-ostreed-automatic.timer bootc-fetch-apply-updates.timer
+
+# 3. Abilita Negativo17 (multimedia), RPM Fusion Free (per amule) e i COPR
+RUN dnf config-manager addrepo --from-repofile=https://negativo17.org && \
+    dnf install -y https://rpmfusion.org(rpm -E %fedora).noarch.rpm && \
+    dnf copr enable -y ilyaz/LACT && \
+    dnf copr enable -y ublue-os/packages && \
+    dnf copr enable -y ublue-os/staging
+
+# 4. Sostituisci i pacchetti multimedia (Mesa, VA-API, FFmpeg) con le versioni complete di Negativo17
+RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
+    dnf swap -y --from-repo=fedora-multimedia libfdk-aac-free libfdk-aac || true && \
+    dnf swap -y --from-repo=fedora-multimedia libavcodec-free libavcodec || true && \
+    dnf swap -y fedora OpenCL-ICD-Loader ocl-icd || true && \
+    dnf install -y --repo=fedora-multimedia --allowerasing --skip-unavailable \
+        libva mesa-dri-drivers mesa-filesystem mesa-libEGL mesa-libGL mesa-libgbm \
+        mesa-va-drivers mesa-vulkan-drivers libheif intel-vaapi-driver \
+        libva-intel-media-driver intel-gmmlib intel-mediasdk libva-utils \
+        pipewire-libs-extra heif-pixbuf-loader ffmpeg-libs
+
+# 5. Installa tutti i pacchetti RPM richiesti (common + silverblue + tuoi personali)
+RUN dnf install -y --skip-unavailable \
+        --exclude=google-noto-sans-cjk-vf-fonts \
+        --exclude=default-fonts-cjk-sans \
+        --exclude=totem-video-thumbnailer \
+        --exclude=gnome-software-rpm-ostree \
+        libopenjph bootc ublue-os-udev-rules fedora-repos-archive zstd sbsign \
+        alsa-firmware apr apr-util distrobox ffmpegthumbnailer flatpak-spawn \
+        fuse fzf grub2-tools-extra google-noto-sans-balinese-fonts \
+        google-noto-sans-cjk-fonts google-noto-sans-javanese-fonts \
+        google-noto-sans-sundanese-fonts htop just libcamera libcamera-tools \
+        libcamera-gstreamer libcamera-ipa libimobiledevice-utils libratbag-ratbagd \
+        lshw net-tools nvme-cli nvtop openrgb-udev-rules openssl oversteer-udev \
+        pam-u2f pam_yubico pamu2fcfg pipewire-plugin-libcamera powerstat \
+        smartmontools solaar-udev squashfs-tools symlinks tcpdump tmux \
+        traceroute usbmuxd vim wireguard-tools wl-clipboard xhost \
+        xorg-x11-xauth yubikey-manager openssh-askpass gvfs-fuse gvfs-smb \
+        gvfs-nfs gvfs-mtp adw-gtk3-theme ibus-unikey ibus-mozc \
+        lact gparted gnome-tweaks yaru-theme amule jq unzip
+
+# 6. Rimuovi i pacchetti indesiderati e pulisci i repo temporanei
+RUN dnf remove -y --noautoremove \
+        gnome-software gnome-software-rpm-ostree firefox firefox-langpacks \
+        totem-video-thumbnailer fedora-flathub-remote fedora-third-party \
+        fedora-workstation-repositories && \
+    dnf copr disable -y ublue-os/packages && \
+    dnf copr disable -y ublue-os/staging && \
+    rm -f /etc/yum.repos.d/fedora-multimedia.repo && \
     dnf clean all
 
-# 2. Imposta l'avvio grafico con GDM
-RUN systemctl enable gdm.service && \
-    systemctl set-default graphical.target
+# 7. Installa le estensioni GNOME + permessi DING + CoreOS sulogin generator
+RUN SHELL_VER=$(gnome-shell --version | awk '{print $3}' | cut -d. -f1) && \
+    mkdir -p /usr/share/gnome-shell/extensions && \
+    for EXT_UUID in \
+        "dash-to-dock@https://gmail.com" \
+        "gtk4-ding@https://gitlab.com" \
+        "accent-icons@https://github.com"; do \
+        INFO_JSON=$(curl -fsSL "https://gnome.org{EXT_UUID}&shell_version=${SHELL_VER}") && \
+        DL_URL=$(echo "$INFO_JSON" | jq -r '.download_url') && \
+        curl -fsSL "https://gnome.org${DL_URL}" -o /tmp/ext.zip && \
+        mkdir -p "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
+        unzip -q /tmp/ext.zip -d "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
+        rm -f /tmp/ext.zip; \
+    done && \
+    chmod 755 /usr/share/gnome-shell/extensions/gtk4-ding@https://gitlab.com && \
+    CSFG="/usr/lib/systemd/system-generators/coreos-sulogin-force-generator" && \
+    curl -fsSLo "${CSFG}" "https://githubusercontent.com" && \
+    chmod +x "${CSFG}"
 
-# 3. Copia eventuali configurazioni personalizzate (es. systemd units, /etc)
-COPY rootfs/ /
+# 8. Rigenera initramfs (equivalente a base/post-build.yml)
+RUN KVER=$(ls /usr/lib/modules | head -n 1) && \
+    DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "${KVER}" --reproducible --zstd -v --add ostree -f "/usr/lib/modules/${KVER}/initramfs.img"
 
-# 4. Verifica che l'immagine sia valida e avviabile secondo gli standard bootc
+# 9. Verifica finale bootc
 RUN bootc container lint
