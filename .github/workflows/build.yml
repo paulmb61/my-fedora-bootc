@@ -37,6 +37,8 @@ jobs:
           IMAGE_LOWER=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
           
           echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$GITHUB_TOKEN" | cosign login ghcr.io -u "${{ github.actor }}" --password-stdin
+          
           sudo podman build --pull=always -t "$IMAGE_LOWER" .
           sudo podman push "$IMAGE_LOWER"
           
