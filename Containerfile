@@ -55,18 +55,25 @@ RUN dnf remove -y --noautoremove \
     rm -f /etc/yum.repos.d/fedora-multimedia.repo && \
     dnf clean all
 
-# 7. Installa le estensioni GNOME + permessi DING + CoreOS sulogin generator
+# 7. Installa le estensioni GNOME (307=Dash to Dock, 5263=DING, 7535=Accent Icons) + schemi glib + CoreOS sulogin generator
 RUN PROTO="https://" && \
     EXT_HOST="extensions.gnome.org" && \
     SHELL_VER=$(gnome-shell --version | awk '{print $3}' | cut -d. -f1) && \
     mkdir -p /usr/share/gnome-shell/extensions && \
-    for EXT_ID in 307 5263 7048; do \
+    for EXT_ID in 307 5263 7535; do \
         INFO_JSON=$(curl -fsSL "${PROTO}${EXT_HOST}/extension-info/?pk=${EXT_ID}&shell_version=${SHELL_VER}") && \
         EXT_UUID=$(echo "$INFO_JSON" | jq -r '.uuid') && \
         DL_URL=$(echo "$INFO_JSON" | jq -r '.download_url') && \
+        if [ -z "$DL_URL" ] || [ "$DL_URL" = "null" ]; then \
+            INFO_JSON=$(curl -fsSL "${PROTO}${EXT_HOST}/extension-info/?pk=${EXT_ID}") && \
+            DL_URL=$(echo "$INFO_JSON" | jq -r '.shell_version_map | to_entries | max_by(.key | tonumber) | .value.pk as $vpk | "/download-extension/\($EXT_UUID).shell-extension.zip?version_tag=\($vpk)"'); \
+        fi && \
         curl -fsSL "${PROTO}${EXT_HOST}${DL_URL}" -o /tmp/ext.zip && \
         mkdir -p "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
-        unzip -q /tmp/ext.zip -d "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
+        unzip -qo /tmp/ext.zip -d "/usr/share/gnome-shell/extensions/${EXT_UUID}" && \
+        if [ -d "/usr/share/gnome-shell/extensions/${EXT_UUID}/schemas" ]; then \
+            glib-compile-schemas "/usr/share/gnome-shell/extensions/${EXT_UUID}/schemas"; \
+        fi && \
         rm -f /tmp/ext.zip; \
     done && \
     chmod 755 /usr/share/gnome-shell/extensions/*ding*/app/adw-ding.js && \

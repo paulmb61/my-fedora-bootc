@@ -3,8 +3,6 @@ name: Build bootc OCI Image
 on:
   push:
     branches: [ main ]
-  schedule:
-    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
