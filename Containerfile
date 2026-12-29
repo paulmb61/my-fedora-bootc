@@ -18,23 +18,21 @@ RUN PROTO="https://" && \
     dnf install -y "${PROTO}mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm" && \
     dnf copr enable -y ilyaz/LACT
 
-# 4. Sostituisci i pacchetti multimedia (Mesa, VA-API, FFmpeg) con Negativo17
+# 4. Sostituisco solo i codec multimedia con Negativo17 (mantieni Mesa ufficiale di Fedora 45 per RDNA 4 / R9700)
 RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
     dnf swap -y --from-repo=fedora-multimedia libfdk-aac-free libfdk-aac || true && \
     dnf swap -y --from-repo=fedora-multimedia libavcodec-free libavcodec || true && \
     dnf swap -y fedora OpenCL-ICD-Loader ocl-icd || true && \
     dnf install -y --repo=fedora-multimedia --allowerasing --skip-unavailable \
-        libva mesa-dri-drivers mesa-filesystem mesa-libEGL mesa-libGL mesa-libgbm \
-        mesa-va-drivers mesa-vulkan-drivers libheif intel-vaapi-driver \
-        libva-intel-media-driver intel-gmmlib intel-mediasdk libva-utils \
-        pipewire-libs-extra heif-pixbuf-loader ffmpeg-libs
+        libheif pipewire-libs-extra heif-pixbuf-loader ffmpeg-libs
 
-# 5. Installa tutti i pacchetti RPM richiesti (solo Fedora, RPM Fusion e Negativo17)
+# 5. Installa tutti i pacchetti RPM richiesti + firmware GPU aggiornati per R9700 (gfx12)
 RUN dnf install -y --skip-unavailable \
         --exclude=google-noto-sans-cjk-vf-fonts \
         --exclude=default-fonts-cjk-sans \
         --exclude=totem-video-thumbnailer \
         --exclude=gnome-software-rpm-ostree \
+        amd-gpu-firmware linux-firmware \
         libopenjph bootc fedora-repos-archive zstd sbsign \
         alsa-firmware apr apr-util distrobox ffmpegthumbnailer flatpak-spawn \
         fuse fzf grub2-tools-extra google-noto-sans-balinese-fonts \
@@ -92,4 +90,3 @@ RUN KVER=$(ls /usr/lib/modules | head -n 1) && \
 
 # 9. Verifica finale bootc
 RUN bootc container lint
-
