@@ -1,7 +1,12 @@
 FROM quay.io/fedora/fedora-silverblue:45
 
-# 1. Personalizza os-release
-RUN sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Silverblue Mod (bootc)"/' /usr/lib/os-release
+# 1. Personalizza os-release e imposta lingua, tastiera e fuso orario italiani
+RUN sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Silverblue Mod (bootc)"/' /usr/lib/os-release && \
+    dnf install -y glibc-langpack-it && \
+    echo 'LANG="it_IT.UTF-8"' > /etc/locale.conf && \
+    echo 'KEYMAP="it"' > /etc/vconsole.conf && \
+    ln -sf /usr/share/zoneinfo/Europe/Rome /etc/localtime && \
+    dnf clean all && rm -rf /var/cache/dnf/*
 
 # 2. Copia i file di sistema e gli script Flatpak in /
 RUN dnf install -y gnome-text-editor gnome-calculator loupe showtime && dnf clean all && rm -rf /var/cache/dnf/*
@@ -18,7 +23,7 @@ RUN PROTO="https://" && \
     dnf install -y "${PROTO}mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm" && \
     dnf copr enable -y ilyaz/LACT
 
-# 4. Sostituisco solo i codec multimedia con Negativo17 (mantieni Mesa ufficiale di Fedora 45 per RDNA 4 / R9700)
+# 4. Sostituisci solo i codec multimedia con Negativo17 (mantieni Mesa ufficiale di Fedora 45 per RDNA 4 / R9700)
 RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
     dnf swap -y --from-repo=fedora-multimedia libfdk-aac-free libfdk-aac || true && \
     dnf swap -y --from-repo=fedora-multimedia libavcodec-free libavcodec || true && \
