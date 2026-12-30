@@ -36,3 +36,5 @@ for app in "${APPS[@]}"; do
     flatpak install --system --noninteractive --or-update flathub "$app" || echo "Errore installazione: $app"
 done
 
+gtk4-update-icon-cache -f -t /var/lib/flatpak/exports/share/icons/hicolor 2>/dev/null || true
+update-desktop-database /var/lib/flatpak/exports/share/applications 2>/dev/null || true
