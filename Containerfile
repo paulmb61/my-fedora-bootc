@@ -28,8 +28,8 @@ RUN dnf swap -y --from-repo=fedora-multimedia ffmpeg-free ffmpeg && \
     dnf swap -y --from-repo=fedora-multimedia libfdk-aac-free libfdk-aac || true && \
     dnf swap -y --from-repo=fedora-multimedia libavcodec-free libavcodec || true && \
     dnf swap -y OpenCL-ICD-Loader ocl-icd || true && \
-    dnf install -y --repo=fedora-multimedia --allowerasing --skip-unavailable \
-        libheif pipewire-libs-extra heif-pixbuf-loader ffmpeg-libs
+    dnf install -y --repo=fedora-multimedia --allowerasing \
+        libheif pipewire-libs-extra ffmpeg-libs
 
 # 5. Installa tutti i pacchetti RPM richiesti + firmware GPU aggiornati per R9700 (gfx12)
 RUN dnf install -y \
@@ -55,7 +55,7 @@ RUN dnf install -y \
 # 6. Rimuovi i pacchetti indesiderati e pulisci i repo temporanei
 RUN dnf remove -y --noautoremove \
         gnome-software gnome-software-rpm-ostree firefox firefox-langpacks \
-        totem-video-thumbnailer fedora-flathub-remote fedora-third-party \
+        fedora-flathub-remote fedora-third-party \
         fedora-workstation-repositories && \
     rm -f /etc/yum.repos.d/fedora-multimedia.repo && \
     dnf clean all
